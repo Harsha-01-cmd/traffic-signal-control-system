@@ -7,20 +7,20 @@ import trafficsignalcontrolsystem.states.light.GreenState;
 import trafficsignalcontrolsystem.states.light.RedState;
 import trafficsignalcontrolsystem.states.light.SignalState;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class TrafficLight {
     private final Direction direction;
-    private LightColor currentColor;
-    private SignalState currentState;
-    private SignalState nextState; // The state to transition to after a timer elapses
-    private final List<TrafficObserver> observers = new ArrayList<>();
+    private volatile LightColor currentColor;
+    private volatile SignalState currentState;
+    private volatile SignalState nextState;
+    private final CopyOnWriteArrayList<TrafficObserver> observers = new CopyOnWriteArrayList<>();
     private final int intersectionId;
 
     public TrafficLight(int intersectionId, Direction direction) {
         this.intersectionId = intersectionId;
-        this.direction = direction;
+        this.direction = Objects.requireNonNull(direction, "direction");
         this.currentState = new RedState(); // Default state is Red
         this.currentState.handle(this);
     }
@@ -33,11 +33,16 @@ public class TrafficLight {
 
     // This is called by the IntersectionController to transition from G->Y or Y->R
     public void transition() {
-        this.currentState = this.nextState;
+        SignalState next = nextState;
+        if (next == null) {
+            throw new IllegalStateException("No next signal state has been configured");
+        }
+        this.currentState = next;
         this.currentState.handle(this);
     }
 
     public void setColor(LightColor color) {
+        Objects.requireNonNull(color, "color");
         if (this.currentColor != color) {
             this.currentColor = color;
             notifyObservers();
@@ -45,7 +50,7 @@ public class TrafficLight {
     }
 
     public void setNextState(SignalState state) {
-        this.nextState = state;
+        this.nextState = Objects.requireNonNull(state, "state");
     }
 
     public LightColor getCurrentColor() {
@@ -58,7 +63,7 @@ public class TrafficLight {
 
     // Observer pattern methods
     public void addObserver(TrafficObserver observer) {
-        observers.add(observer);
+        observers.addIfAbsent(Objects.requireNonNull(observer, "observer"));
     }
 
     public void removeObserver(TrafficObserver observer) {
