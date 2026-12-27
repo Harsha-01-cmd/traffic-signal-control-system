@@ -36,12 +36,13 @@ mvn clean compile
 mvn exec:java -Dexec.mainClass="org.example.Main"
 ```
 
-The demo runs two intersections briefly, prints monitor events, and shuts the system down. To use the Maven command exactly as shown, Maven's Exec plugin may be invoked directly; alternatively, compile and run with a JDK:
+The demo runs two intersections briefly, prints monitor events, and shuts the system down. The standalone smoke checks cover signal transitions, observer notifications, and intersection configuration:
 
 ```bash
-javac --release 17 -d target/classes $(find src/main/java -name "*.java")
-java -cp target/classes org.example.Main
+mvn test-compile exec:java -Dexec.classpathScope=test -Dexec.mainClass="trafficsignalcontrolsystem.TrafficSignalSystemChecks"
 ```
+
+The checks use only the JDK and do not require a separate test framework.
 
 ## Configure an intersection
 
