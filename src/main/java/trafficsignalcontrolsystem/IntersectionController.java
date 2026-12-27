@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class IntersectionController implements Runnable {
     private final int id;
@@ -17,6 +18,7 @@ public class IntersectionController implements Runnable {
     private final long greenDuration;
     private final long yellowDuration;
     private volatile boolean running = true;
+    private volatile Thread workerThread;
 
     // Private constructor to be used by the builder
     private IntersectionController(int id, Map<Direction, TrafficLight> trafficLights, long greenDuration, long yellowDuration) {
@@ -34,27 +36,39 @@ public class IntersectionController implements Runnable {
     public TrafficLight getLight(Direction direction) { return trafficLights.get(direction); }
 
     public void setState(IntersectionState state) {
-        this.currentState = state;
+        this.currentState = Objects.requireNonNull(state, "state");
     }
 
-    public void start() {
-        new Thread(this).start();
+    public synchronized void start() {
+        if (workerThread != null && workerThread.isAlive()) {
+            throw new IllegalStateException("Intersection is already running");
+        }
+        running = true;
+        workerThread = new Thread(this, "intersection-" + id);
+        workerThread.start();
     }
 
     public void stop() {
         this.running = false;
+        Thread worker = workerThread;
+        if (worker != null) {
+            worker.interrupt();
+        }
     }
 
     @Override
     public void run() {
-        while (running) {
-            try {
+        workerThread = Thread.currentThread();
+        try {
+            while (running) {
                 currentState.handle(this);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                System.out.println("Intersection " + id + " was interrupted.");
-                running = false;
             }
+        } catch (InterruptedException e) {
+            running = false;
+            Thread.currentThread().interrupt();
+            System.out.println("Intersection " + id + " was interrupted.");
+        } finally {
+            workerThread = null;
         }
     }
 
