@@ -13,7 +13,7 @@ import java.util.Map;
 public class IntersectionController implements Runnable {
     private final int id;
     private final Map<Direction, TrafficLight> trafficLights;
-    private IntersectionState currentState;
+    private volatile IntersectionState currentState;
     private final long greenDuration;
     private final long yellowDuration;
     private volatile boolean running = true;
@@ -66,16 +66,25 @@ public class IntersectionController implements Runnable {
         private final List<TrafficObserver> observers = new ArrayList<>();
 
         public Builder(int id) {
+            if (id <= 0) {
+                throw new IllegalArgumentException("Intersection id must be positive");
+            }
             this.id = id;
         }
 
         public Builder withDurations(long green, long yellow) {
+            if (green <= 0 || yellow <= 0) {
+                throw new IllegalArgumentException("Signal durations must be positive");
+            }
             this.greenDuration = green;
             this.yellowDuration = yellow;
             return this;
         }
 
         public Builder addObserver(TrafficObserver observer) {
+            if (observer == null) {
+                throw new IllegalArgumentException("Observer must not be null");
+            }
             this.observers.add(observer);
             return this;
         }
